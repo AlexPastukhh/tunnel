@@ -128,6 +128,21 @@ class Go3CSharedPolicyContract(unittest.TestCase):
         self.assertNotIn("$script:FortisImageId", common)
         self.assertNotIn("function Assert-FortisSecurity", common)
 
+    def test_qwen_admission_is_additive_and_not_a_repo_launcher_scope(self):
+        qwen = ROOT / "qwen" / "FortisQwenMcpPolicy.ps1"
+        text = qwen.read_text(encoding="utf-8")
+        for token in ("Get-LocalGroup -Name 'Fortis-Qwen-MCP-Users'", "Get-LocalGroupMember -SID",
+                      "IsInRole($group.SID)", "Test-FortisQwenDirectGroupAdmission",
+                      "Assert-FortisContainerPolicy -Info $info", "if (-not $info.State.Running)",
+                      "return (Assert-FortisWindowsOwner)", "return (Get-FortisContainerContext)"):
+            self.assertIn(token, text)
+        self.assertNotIn("docker-users", text.lower())
+        self.assertNotIn("function Assert-FortisWindowsOwner", text)
+        for path in CURRENT.rglob("*.ps1"):
+            self.assertNotIn("FortisQwenMcpPolicy.ps1", path.read_text(encoding="utf-8-sig"))
+        self.assertEqual(hashlib.sha256((CURRENT / "source-manifest.json").read_bytes()).hexdigest().upper(),
+                         "FF584B9F8936657CDE808390C6EC5D09D09260523D909E257652CBE5BC335F0A")
+
     def test_manifest_and_shared_js_are_stable(self):
         policy = (CURRENT / "launchers/shared/FortisContainerPolicy.ps1").read_text(encoding="utf-8")
         self.assertIn("MaxMemoryBytes", policy)
